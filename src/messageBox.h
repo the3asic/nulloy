@@ -18,13 +18,13 @@
 class NMessageBox : public QMessageBox
 {
 public:
-    NMessageBox(int width, QObject &centerInTarget, QWidget *parent = nullptr);
+    NMessageBox(int width, QObject *centerInTarget, QWidget *parent = nullptr);
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
 
 private:
     int m_width;
-    bool m_resized;
-    QObject &m_centerInWindow;
+    bool m_resized = false;
+    QObject *m_centerInWindow;
 };

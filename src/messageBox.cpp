@@ -19,11 +19,9 @@
 
 #include "messageBox.h"
 
-NMessageBox::NMessageBox(int width, QObject &centerInTarget, QWidget *parent)
-    : QMessageBox(parent), m_centerInWindow{centerInTarget}
+NMessageBox::NMessageBox(int width, QObject *centerInTarget, QWidget *parent)
+    : QMessageBox(parent), m_width{width}, m_centerInWindow{centerInTarget}
 {
-    m_width = width;
-    m_resized = false;
 }
 
 void NMessageBox::resizeEvent(QResizeEvent *event)
@@ -31,15 +29,18 @@ void NMessageBox::resizeEvent(QResizeEvent *event)
     QMessageBox::resizeEvent(event);
 
     if (!m_resized) {
-        QSpacerItem *spacer = new QSpacerItem(m_width, 0, QSizePolicy::Minimum,
-                                              QSizePolicy::Expanding);
-        QGridLayout *layout = (QGridLayout *)this->layout();
-        layout->addItem(spacer, layout->rowCount(), 0, 1, layout->columnCount());
+        if (QGridLayout *layout = qobject_cast<QGridLayout *>(this->layout())) {
+            QSpacerItem *spacer = new QSpacerItem(m_width, 0, QSizePolicy::Minimum,
+                                                  QSizePolicy::Expanding);
+            layout->addItem(spacer, layout->rowCount(), 0, 1, layout->columnCount());
+        }
 
-        move(m_centerInWindow.property("x").toInt() +
-                 (m_centerInWindow.property("width").toInt() - m_width) / 2,
-             m_centerInWindow.property("y").toInt() +
-                 (m_centerInWindow.property("height").toInt() - event->size().height()) / 2);
+        if (m_centerInWindow) {
+            move(m_centerInWindow->property("x").toInt() +
+                     (m_centerInWindow->property("width").toInt() - m_width) / 2,
+                 m_centerInWindow->property("y").toInt() +
+                     (m_centerInWindow->property("height").toInt() - event->size().height()) / 2);
+        }
 
         m_resized = true;
     }

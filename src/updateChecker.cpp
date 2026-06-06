@@ -32,6 +32,7 @@ NUpdateChecker &NUpdateChecker::instance()
 
 NUpdateChecker::NUpdateChecker()
 {
+    m_centerInWindow = nullptr;
     m_networkManager = new QNetworkAccessManager(this);
     connect(m_networkManager, &QNetworkAccessManager::finished, this, &NUpdateChecker::on_finished);
 }
@@ -66,7 +67,7 @@ void NUpdateChecker::on_finished(QNetworkReply *reply)
         }
 
         if (QCoreApplication::applicationVersion() < m_version) {
-            NMessageBox msgBox(300, *m_centerInWindow);
+            NMessageBox msgBox(300, m_centerInWindow);
             msgBox.setWindowTitle(tr("Update"));
             msgBox.setText(QCoreApplication::applicationName() + " " + m_version + " " +
                            tr("released!") + "<br><br>" + "<a href='https://" +
