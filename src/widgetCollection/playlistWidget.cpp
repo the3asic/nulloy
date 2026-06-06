@@ -54,13 +54,15 @@ NPlaylistWidget::NPlaylistWidget(QWidget *parent) : QListWidget(parent)
             SLOT(on_playbackEngine_mediaFailed(const QString &, int)));
     connect(m_playbackEngine, SIGNAL(mediaChanged(const QString &, int)), this,
             SLOT(on_playbackEngine_mediaChanged(const QString &, int)));
-    // NOTE: Qt::QueuedConnection (not BlockingQueuedConnection): nextMediaRequested()
-    // is emitted from a GStreamer streaming thread, and a blocking connection back
-    // to this GUI thread deadlocks against main-thread pipeline ops. The gapless
-    // prep that emitted this signal is currently disabled (see _on_about_to_finish),
-    // so this slot is effectively dormant, but keep the connection non-blocking.
-    connect(m_playbackEngine, SIGNAL(nextMediaRequested()), this,
-            SLOT(on_playbackEngine_prepareNextMediaRequested()), Qt::QueuedConnection);
+    // Gapless: re-cache the successor whenever the playlist contents change (an
+    // add/remove/reorder can change what plays next). It is also pushed from
+    // setPlayingItem() and setRepeatMode(). The engine reads this cache from its
+    // streaming thread (NPlaybackEngineGStreamer::_handleAboutToFinish) and sets
+    // the next URI there directly -- no cross-thread blocking, so no seek-time
+    // deadlock. The old nextMediaRequested() request/respond signal path is gone:
+    // the playlist now tells the engine eagerly instead of being asked.
+    connect(this, &NPlaylistWidget::itemsChanged, this,
+            &NPlaylistWidget::on_playbackEngine_prepareNextMediaRequested);
 
     setItemDelegate(new NPlaylistWidgetItemDelegate(this));
     m_playingItem = NULL;
@@ -282,6 +284,7 @@ void NPlaylistWidget::setPlayingItem(NPlaylistWidgetItem *item)
         scrollToItem(item);
     }
     m_playingItem = item;
+    on_playbackEngine_prepareNextMediaRequested(); // push successor for gapless prep
     emit playingItemChanged();
     QListWidget::viewport()->update();
 }
@@ -314,11 +317,12 @@ void NPlaylistWidget::on_playbackEngine_prepareNextMediaRequested()
     } else {
         item = nextItem(m_playingItem);
     }
-    if (!item) {
-        return;
+    if (item) {
+        m_playbackEngine->nextMediaRespond(item->data(N::PathRole).toString(),
+                                           item->data(N::IdRole).toInt());
+    } else {
+        m_playbackEngine->nextMediaRespond("", 0); // no successor; clear the gapless cache
     }
-    m_playbackEngine->nextMediaRespond(item->data(N::PathRole).toString(),
-                                       item->data(N::IdRole).toInt());
 }
 
 void NPlaylistWidget::on_playbackEngine_mediaFinished(const QString &, int id)
@@ -535,6 +539,7 @@ void NPlaylistWidget::setRepeatMode(bool enable)
     }
     m_repeatMode = enable;
     NSettings::instance()->setValue("Repeat", enable);
+    on_playbackEngine_prepareNextMediaRequested(); // successor depends on repeat mode
 }
 
 NPlaylistWidgetItem *NPlaylistWidget::itemAtRow(int row) const

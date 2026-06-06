@@ -18,6 +18,8 @@
 
 #include <gst/gst.h>
 
+#include <QMutex>
+
 #include "global.h"
 #include "playbackEngineInterface.h"
 #include "plugin.h"
@@ -52,6 +54,12 @@ private:
     QString m_bkpMedia;
     int m_bkpContext;
 
+    QMutex m_nextMediaMutex; // guards the four next/pending fields below
+    QString m_nextMediaFile;
+    int m_nextMediaContext;
+    QString m_pendingMedia;
+    int m_pendingContext;
+
     N::PlaybackState fromGstState(GstState state) const;
     bool gstSetFile(const QString &file, int context, bool prepareNext);
     void processGstMessage(GstMessage *msg);
@@ -76,6 +84,7 @@ public:
 
     void _emitNextMediaRequest();
     bool _nextMediaRequestBlocked();
+    void _handleAboutToFinish();
 
 public slots:
     Q_INVOKABLE void setMedia(const QString &file, int context);
