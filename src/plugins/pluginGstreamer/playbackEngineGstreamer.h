@@ -46,13 +46,9 @@ private:
     bool m_positionPostponed;
     GstState m_gstState;
     gint64 m_durationNsec;
-    bool m_crossfading;
-    bool m_nextMediaRequestBlock;
 
     QString m_currentMedia;
     int m_currentContext;
-    QString m_bkpMedia;
-    int m_bkpContext;
 
     QMutex m_nextMediaMutex; // guards the four next/pending fields below
     QString m_nextMediaFile;
@@ -82,8 +78,6 @@ public:
     Q_INVOKABLE qreal speed() const;
     Q_INVOKABLE qreal pitch() const;
 
-    void _emitNextMediaRequest();
-    bool _nextMediaRequestBlocked();
     void _handleAboutToFinish();
 
 public slots:

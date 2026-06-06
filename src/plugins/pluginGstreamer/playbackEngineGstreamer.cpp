@@ -139,11 +139,7 @@ void NPlaybackEngineGStreamer::init()
     m_positionPostponed = false;
     m_currentMedia = "";
     m_currentContext = 0;
-    m_bkpMedia = "";
-    m_bkpContext = 0;
     m_durationNsec = GST_CLOCK_TIME_NONE;
-    m_crossfading = false;
-    m_nextMediaRequestBlock = false;
     m_nextMediaFile = "";
     m_nextMediaContext = 0;
     m_pendingMedia = "";
@@ -223,9 +219,7 @@ bool NPlaybackEngineGStreamer::gstSetFile(const QString &file, int context, bool
 
 void NPlaybackEngineGStreamer::setMedia(const QString &file, int context)
 {
-    m_crossfading = false;
     m_position = 0.0;
-    m_nextMediaRequestBlock = true;
     {
         QMutexLocker locker(&m_nextMediaMutex);
         m_nextMediaFile = "";
@@ -289,14 +283,6 @@ void NPlaybackEngineGStreamer::setPosition(qreal pos)
         return;
     }
 
-    if (m_crossfading) {
-        // abort cross-fading:
-        if (!gstSetFile(m_bkpMedia, m_bkpContext, false)) {
-            fail();
-            return;
-        }
-        gst_element_set_state(m_playbin, GST_STATE_PLAYING);
-    }
     m_position = pos;
     m_positionPostponed = true;
 }
@@ -307,13 +293,6 @@ void NPlaybackEngineGStreamer::jump(qint64 msec)
         return;
     }
 
-    if (m_crossfading) {
-        // abort cross-fading:
-        if (!gstSetFile(m_bkpMedia, m_bkpContext, false)) {
-            fail();
-            return;
-        }
-    }
     m_position += ((qreal)msec * NSEC_IN_MSEC) / m_durationNsec;
     m_positionPostponed = true;
 }
@@ -358,8 +337,6 @@ void NPlaybackEngineGStreamer::pause()
 
 void NPlaybackEngineGStreamer::stop()
 {
-    m_crossfading = false;
-    m_nextMediaRequestBlock = true;
     {
         QMutexLocker locker(&m_nextMediaMutex);
         m_nextMediaFile = "";
@@ -445,8 +422,6 @@ void NPlaybackEngineGStreamer::processGstMessage(GstMessage *msg)
                     m_position = 0.0;
                 }
             }
-            m_crossfading = false;
-            m_nextMediaRequestBlock = false;
             if (m_speed != 1.0) {
                 m_speedPostponed = true;
             }
@@ -528,15 +503,4 @@ void NPlaybackEngineGStreamer::fail()
 
     m_currentMedia = "";
     m_currentContext = 0;
-}
-
-void NPlaybackEngineGStreamer::_emitNextMediaRequest()
-{
-    m_crossfading = true;
-    emit nextMediaRequested();
-}
-
-bool NPlaybackEngineGStreamer::_nextMediaRequestBlocked()
-{
-    return m_nextMediaRequestBlock;
 }
