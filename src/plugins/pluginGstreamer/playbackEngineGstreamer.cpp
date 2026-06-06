@@ -31,11 +31,14 @@
 
 static void _on_about_to_finish(GstElement *, gpointer userData)
 {
-    NPlaybackEngineGStreamer *obj = reinterpret_cast<NPlaybackEngineGStreamer *>(userData);
-    if ((obj->durationMsec() < CROSSFADING_MIN_DURATION_MSEC) || obj->_nextMediaRequestBlocked()) {
-        return;
-    }
-    obj->_emitNextMediaRequest();
+    // Gapless prep intentionally disabled. This callback runs on a GStreamer
+    // streaming thread; emitting nextMediaRequested() across a blocking Qt
+    // connection here deadlocks against main-thread pipeline ops (seek/set_state)
+    // and freezes the whole UI when scrubbing the position bar. Tracks now
+    // advance via the EOS -> mediaFinished path instead (see
+    // NPlaylistWidget::on_playbackEngine_mediaFinished). Trade-off: a brief gap
+    // between consecutive tracks instead of gapless playback.
+    Q_UNUSED(userData);
 }
 
 N::PlaybackState NPlaybackEngineGStreamer::fromGstState(GstState state) const

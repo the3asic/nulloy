@@ -54,8 +54,13 @@ NPlaylistWidget::NPlaylistWidget(QWidget *parent) : QListWidget(parent)
             SLOT(on_playbackEngine_mediaFailed(const QString &, int)));
     connect(m_playbackEngine, SIGNAL(mediaChanged(const QString &, int)), this,
             SLOT(on_playbackEngine_mediaChanged(const QString &, int)));
+    // NOTE: Qt::QueuedConnection (not BlockingQueuedConnection): nextMediaRequested()
+    // is emitted from a GStreamer streaming thread, and a blocking connection back
+    // to this GUI thread deadlocks against main-thread pipeline ops. The gapless
+    // prep that emitted this signal is currently disabled (see _on_about_to_finish),
+    // so this slot is effectively dormant, but keep the connection non-blocking.
     connect(m_playbackEngine, SIGNAL(nextMediaRequested()), this,
-            SLOT(on_playbackEngine_prepareNextMediaRequested()), Qt::BlockingQueuedConnection);
+            SLOT(on_playbackEngine_prepareNextMediaRequested()), Qt::QueuedConnection);
 
     setItemDelegate(new NPlaylistWidgetItemDelegate(this));
     m_playingItem = NULL;
@@ -322,11 +327,11 @@ void NPlaylistWidget::on_playbackEngine_mediaFinished(const QString &, int id)
         return;
     }
 
-    NPlaylistWidgetItem *item = NULL;
+    NPlaylistWidgetItem *item;
     if (m_repeatMode) {
         item = m_itemMap[id];
     } else {
-        item = nextItem(item);
+        item = nextItem(m_itemMap[id]);
     }
 
     if (!item) {
@@ -334,7 +339,7 @@ void NPlaylistWidget::on_playbackEngine_mediaFinished(const QString &, int id)
         return;
     }
 
-    playItem(nextItem(item));
+    playItem(item);
 }
 
 void NPlaylistWidget::on_playbackEngine_mediaFailed(const QString &file, int id)
