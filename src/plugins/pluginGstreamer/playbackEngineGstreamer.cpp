@@ -134,7 +134,9 @@ void NPlaybackEngineGStreamer::init()
         GstMessage *msg;
         while ((msg = gst_bus_pop(bus)) != NULL) {
             processGstMessage(msg);
+            gst_message_unref(msg); // gst_bus_pop transfers ownership
         }
+        gst_object_unref(bus); // gst_pipeline_get_bus returns a new ref
     });
 
     m_init = true;
